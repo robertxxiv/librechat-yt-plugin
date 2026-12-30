@@ -35,11 +35,20 @@ cd path/to/LibreChat && docker compose up -d --no-deps api
 
 YouTube changed something and yt-dlp needs an update. Run `./update.sh`. It tries the newest version on real videos and restores the old one if they fail. Then run the two commands it prints.
 
+## When chats say "configured to use MCP tools, but none are available"
+
+The tool did not start, and chats that include it stop too. The first start downloads its packages from PyPI, so it needs internet once. Look at `docker logs LibreChat | grep youtube`, then run `docker restart LibreChat`. If that does not help, follow "Remove".
+
 ## Remove
 
-1. Delete the `./plugin:/app/plugin:ro` line from `path/to/LibreChat/docker-compose.override.yml`.
-2. Delete the `mcpServers: ['youtube']` lines from `path/to/LibreChat/librechat.yaml`.
-3. Run `cd path/to/LibreChat && docker compose up -d --no-deps api`.
+1. Take the tool out of the saved agents first. An agent whose only MCP server is missing fails on every message.
+
+   ```bash
+   docker exec -i chat-mongodb mongosh --quiet LibreChat < disable_agents.js
+   ```
+2. Delete the `./plugin:/app/plugin:ro` line from `path/to/LibreChat/docker-compose.override.yml`.
+3. Delete the `mcpServers: ['youtube']` lines from `path/to/LibreChat/librechat.yaml`.
+4. Run `cd path/to/LibreChat && docker compose up -d --no-deps api`.
 
 ## Files
 

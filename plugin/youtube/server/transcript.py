@@ -66,7 +66,10 @@ def video_id(url: str) -> str:
     text = url.strip()
     if VIDEO_ID.fullmatch(text):
         return text
-    parsed = urlparse(text if "://" in text else f"https://{text}")
+    try:
+        parsed = urlparse(text if "://" in text else f"https://{text}")
+    except ValueError as error:
+        raise TranscriptError(f"'{url}' is not a valid link.") from error
     host = (parsed.hostname or "").lower()
     parts = [part for part in parsed.path.split("/") if part]
     candidate = ""
@@ -127,13 +130,10 @@ def choose_track(info: dict, requested: str | None) -> Track:
 
     wanted = requested or original_language(info)
     if wanted:
-        candidates = written + recognized + translated
-        for track in candidates:
-            if track.language.lower() == wanted.lower():
-                return track
-        for track in candidates:
-            if base(track.language) == base(wanted):
-                return track
+        for group in (written, recognized, translated):
+            matches = [track for track in group if base(track.language) == base(wanted)]
+            if matches:
+                return next((t for t in matches if t.language.lower() == wanted.lower()), matches[0])
     if requested:
         spoken = ", ".join(sorted({track.language for track in written + recognized}))
         raise TranscriptError(f"There are no '{requested}' captions. Available: {spoken}.")

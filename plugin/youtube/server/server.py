@@ -73,7 +73,7 @@ def explain(error: Exception) -> str:
     if "429" in reason:
         return "YouTube is rate limiting this server. Wait a few minutes, then try again."
     return (
-        f"YouTube did not return this video: {reason} "
+        f"YouTube did not return this video. Its reason: {reason.rstrip('.')}. "
         "If every video fails, the plugin's yt-dlp version is out of date and the "
         "administrator should run update.sh."
     )

@@ -24,7 +24,7 @@ def test_accepts_every_video_link_form(url):
 @pytest.mark.parametrize("url", [
     "", "https://evil.example/watch?v=" + ID, "https://youtube.com.evil.example/watch?v=" + ID,
     "https://www.youtube.com/@channel", "https://www.youtube.com/playlist?list=PL1",
-    "http://127.0.0.1/" + ID, "https://www.youtube.com/watch?v=short",
+    "http://127.0.0.1/" + ID, "http://[::1", "https://www.youtube.com/watch?v=short",
 ])
 def test_rejects_anything_else(url):
     with pytest.raises(TranscriptError):
@@ -56,6 +56,12 @@ def test_unknown_language_uses_the_recognized_speech():
 def test_requested_language_can_be_a_translation():
     info = {"language": "en", "automatic_captions": captions("en-orig", "it")}
     assert choose_track(info, "it").kind == "translated by YouTube"
+
+
+@pytest.mark.parametrize("requested, written", [(None, "en-GB"), ("de", "de-DE")])
+def test_written_captions_win_across_regional_codes(requested, written):
+    info = {"language": "en", "subtitles": captions(written), "automatic_captions": captions("en-orig", "de")}
+    assert choose_track(info, requested).url == written
 
 
 def test_missing_language_lists_what_exists():
