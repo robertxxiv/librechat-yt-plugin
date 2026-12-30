@@ -134,7 +134,7 @@ def download(video: str, folder: str, options: dict) -> Path:
                 ydl.extract_info(f"https://www.youtube.com/watch?v={video}")
             return next(target.glob("audio.*"))
         except yt_dlp.utils.DownloadError as error:
-            if "403" not in str(error):
+            if "HTTP Error 403" not in str(error):
                 raise
     raise TranscriptError(
         "This video has no captions, and YouTube refused to hand over its sound. "
