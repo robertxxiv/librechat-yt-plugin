@@ -11,6 +11,7 @@ import os
 import subprocess
 import tempfile
 import threading
+import time
 import urllib.request
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -21,9 +22,8 @@ import yt_dlp
 
 from transcript import Line, TranscriptError, base
 
-CALL_SECONDS = 40
+CALL_SECONDS = 45
 LONGEST_VIDEO = 4 * 3600
-DETECT_SECONDS = 300
 RATE = 16_000
 THREADS = "4"
 REMEMBERED_VIDEOS = 20
@@ -64,17 +64,13 @@ def model(name: str) -> Path:
     return target
 
 
-def samples(audio: Path, seconds: float = float("inf")) -> Iterator[bytes]:
+def samples(audio: Path) -> Iterator[bytes]:
     """Decodes a file to 16 kHz mono float samples."""
     resampler = av.AudioResampler(format="flt", layout="mono", rate=RATE)
-    sent = 0
     with av.open(str(audio)) as container:
         for frame in container.decode(audio=0):
             for piece in resampler.resample(frame):
                 yield bytes(piece.planes[0])[: piece.samples * 4]
-                sent += piece.samples
-            if sent >= seconds * RATE:
-                return
 
 
 def listen(audio: Iterator[bytes], *arguments: str | Path) -> Iterator[str]:
@@ -139,12 +135,12 @@ def transcribe(video: str, options: dict, job: Job) -> None:
         audio = download(video, folder, options)
         voice, detector = model("silero_vad.onnx"), model("tinylid.bin")
         try:
-            job.language = next(listen(samples(audio, DETECT_SECONDS), "detect", voice, detector))
+            job.language = next(listen(samples(audio), "detect", voice, detector))
         except RuntimeError as error:
             if str(error) != "no speech":
                 raise
             raise TranscriptError(
-                "This video has no captions, and no speech was found in its first minutes. "
+                "This video has no captions, and no speech was found in it. "
                 "Tell the user. Do not guess what the video says."
             ) from error
         pack = MODELS["languages"].get(base(job.language))
@@ -173,8 +169,10 @@ def run(video: str, options: dict, job: Job) -> None:
         job.finished.set()
 
 
-def hear(info: dict, options: dict) -> Job:
-    """Starts or joins the transcription of a video and waits until it is done or time is up."""
+def hear(info: dict, options: dict, called: float) -> Job:
+    """Starts or joins the transcription of a video and waits until it is done or time is up.
+
+    `called` is when the tool call began, on the monotonic clock."""
     if info.get("live_status") in {"is_live", "is_upcoming"}:
         raise TranscriptError("This is a live stream without captions. It can be read after it ends.")
     if (info.get("duration") or 0) > LONGEST_VIDEO:
@@ -187,7 +185,9 @@ def hear(info: dict, options: dict) -> Job:
             for old in [key for key, kept in jobs.items() if kept.done][: max(0, len(jobs) - REMEMBERED_VIDEOS)]:
                 del jobs[old]
             threading.Thread(target=run, args=(video, options, job), daemon=True).start()
-    job.finished.wait(CALL_SECONDS)
-    if job.error:
+    job.finished.wait(max(0, called + CALL_SECONDS - time.monotonic()))
+    if isinstance(job.error, (TranscriptError, yt_dlp.utils.YoutubeDLError)):
         raise job.error
+    if job.error:
+        raise TranscriptError(f"This video has no captions, and transcribing its sound failed: {job.error}")
     return job

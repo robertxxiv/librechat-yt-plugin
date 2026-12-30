@@ -5,9 +5,9 @@
 """MCP server that gives an agent the transcript of a YouTube video."""
 
 import json
+import time
 from typing import Annotated
 
-import av
 import yt_dlp
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -66,6 +66,7 @@ def details(video: str, **options) -> dict:
 
 
 def fetch(video: str, language: str | None) -> Video:
+    called = time.monotonic()
     info = details(video)
     if not info.get("formats") and not info.get("automatic_captions") and not info.get("subtitles"):
         # The lenient option hides why a video is unavailable. The strict one raises the reason.
@@ -73,7 +74,7 @@ def fetch(video: str, language: str | None) -> Video:
     with yt_dlp.YoutubeDL(YDL_OPTIONS) as ydl:
         track = choose_track(info, language)
         if not track:
-            job = hear(info, YDL_OPTIONS)
+            job = hear(info, YDL_OPTIONS, called)
             complete = job.done  # Read before the lines, which can still grow.
             spoken = Track(job.language, HEARD, "")
             return Video.from_info(info, spoken, tuple(job.lines), complete)
@@ -118,8 +119,6 @@ def get_youtube_transcript(
         raise ToolError(str(error)) from error
     except (yt_dlp.utils.YoutubeDLError, yt_dlp.networking.exceptions.RequestError) as error:
         raise ToolError(explain(error)) from error
-    except (OSError, RuntimeError, av.FFmpegError) as error:
-        raise ToolError(f"This video has no captions, and transcribing its sound failed: {error}") from error
 
 
 if __name__ == "__main__":

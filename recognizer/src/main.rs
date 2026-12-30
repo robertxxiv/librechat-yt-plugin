@@ -14,6 +14,8 @@ const RATE: f32 = tinyasr::SAMPLE_RATE as f32;
 const BEAM: usize = 1;
 const GAP_SECONDS: f32 = 4.0;
 const MISSED_SECONDS: f32 = 3.0;
+/// The language detector listens to 30 seconds of speech.
+const DETECT_SAMPLES: usize = 30 * tinyasr::SAMPLE_RATE as usize;
 
 fn fail(message: impl std::fmt::Display) -> ! {
     eprintln!("{message}");
@@ -58,8 +60,14 @@ struct Transcript<'a> {
 impl Transcript<'_> {
     fn say(&self, words: &[Word], offset: f32) {
         for sentence in words.split_inclusive(|w| w.text.trim_end().ends_with(['.', '?', '!'])) {
-            let text: Vec<&str> = sentence.iter().map(|w| w.text.trim()).collect();
-            println!("{{\"start\":{:.2},\"text\":{}}}", sentence[0].start + offset, quoted(&text.join(" ")));
+            let mut text = String::new();
+            for word in sentence {
+                if !word.join && !text.is_empty() {
+                    text.push(' ');
+                }
+                text += word.text.trim();
+            }
+            println!("{{\"start\":{:.2},\"text\":{}}}", sentence[0].start + offset, quoted(&text));
         }
     }
 
@@ -79,11 +87,16 @@ impl Transcript<'_> {
         let offset = self.end as f32 / RATE;
         let mut heard = 0.0f32;
         for words in again {
-            for word in &words {
-                self.missing(gap, heard, word.start, offset);
+            let mut first = 0;
+            for (i, word) in words.iter().enumerate() {
+                if word.start - heard >= GAP_SECONDS {
+                    self.say(&words[first..i], offset);
+                    first = i;
+                    self.missing(gap, heard, word.start, offset);
+                }
                 heard = heard.max(word.end);
             }
-            self.say(&words, offset);
+            self.say(&words[first..], offset);
         }
         self.missing(gap, heard, gap.len() as f32 / RATE, offset);
     }
@@ -123,11 +136,14 @@ fn main() {
     let mut input = std::io::stdin().lock();
     match args[..] {
         ["detect", vad, lid] => {
-            let mut audio = Vec::new();
-            while let Some(samples) = read_samples(&mut input) {
-                audio.extend(samples);
+            let listener = listener(vad, lid);
+            let mut speech = Vec::new();
+            while speech.len() < DETECT_SAMPLES
+                && let Some(samples) = read_samples(&mut input)
+            {
+                speech.extend(listener.speech(&samples).unwrap_or_default());
             }
-            match listener(vad, lid).detect(&audio, &[]) {
+            match listener.detect(&speech, &[]) {
                 Some((language, _)) => println!("{language}"),
                 None => fail("no speech"),
             }
