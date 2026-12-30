@@ -1,0 +1,15 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "youtube": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "--quiet", "--locked", "--script", "${PLUGIN_ROOT}/server/server.py"],
+      "env": {
+        "UV_CACHE_DIR": "${PLUGIN_DATA}/uv-cache",
+        "UV_PYTHON_DOWNLOADS": "never",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      }
+    }
+  }
+}

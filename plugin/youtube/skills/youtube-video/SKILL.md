@@ -1,0 +1,24 @@
+---
+name: youtube-video
+description: Turn a YouTube video into a summary, key points, notes, a cheat sheet, a quiz or slides. Use whenever the user shares a YouTube link and wants something made from the video.
+---
+
+# YouTube video
+
+1. Call `get_youtube_transcript` with the link. If the tool is not loaded, find it with tool search first. The sandbox and web search cannot open YouTube.
+2. If the result says PARTIAL TRANSCRIPT, call the tool again with the `start_seconds` it gives until you reach "End of transcript."
+3. If the tool returns an error, tell the user what it said. Never guess what a video says from its title.
+
+## Writing from the transcript
+
+- Use only what the transcript, chapters and description say. Mark anything you add yourself.
+- Keep the numbers, names, steps, prices and dates. Those are the key data.
+- Automatic captions mishear names and numbers. Compare them with the title and description, and mark the ones you cannot confirm.
+- End each main point with a link to its moment, such as `[4:05](https://www.youtube.com/watch?v=VIDEO_ID&t=245)`.
+- Leave out sponsor messages and requests to subscribe.
+- You read the words only. If the speaker points at something on screen, say that you could not see it.
+- Answer in the user's language, whatever language the video uses.
+
+## Slides
+
+Build a real .pptx file in the code sandbox, unless the user asks for another format. Write your content into the script, because the sandbox cannot read the transcript or the internet. Use a title slide, one idea per slide with at most five short bullets, and a last slide with the actions to take. Put the video link and timestamp in each slide's notes.
