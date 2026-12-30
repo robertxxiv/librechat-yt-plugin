@@ -26,13 +26,24 @@ To give another saved agent the tool, open it in the Agent Builder, add the MCP 
 
 ## Install
 
+You need LibreChat in Docker Compose on an x86-64 machine, in a version that supports agent plugins. It was built and tested on v0.9.0-rc1.
+
+With the script:
+
 ```bash
 python3 install.py path/to/LibreChat           # shows the changes
 python3 install.py path/to/LibreChat --apply   # makes them, with backups
 cd path/to/LibreChat && docker compose up -d --no-deps api
 ```
 
-`enable_agents.js` adds the tool to saved agents by name. Its first lines show the command.
+The script expects a `docker-compose.override.yml` that mounts `./librechat.yaml:/app/librechat.yaml`, and at least one entry under `modelSpecs.list` in `librechat.yaml` with `deferLoading: true`. If your setup differs, do it by hand:
+
+1. Copy `plugin/youtube` to `path/to/LibreChat/plugin/youtube`.
+2. Add `- ./plugin:/app/plugin:ro` to the volumes of the `api` service in `docker-compose.override.yml`.
+3. Add `mcpServers: ['youtube']` to each entry under `modelSpecs.list` that should have the tool. For saved agents, use the Agent Builder instead.
+4. Run `docker compose up -d --no-deps api`.
+
+`enable_agents.js` adds the tool to many saved agents at once, by name. Its first lines show the command.
 
 ## When every video fails
 
@@ -66,3 +77,9 @@ The tool did not start, and chats that include it stop too. The first start down
 | `plugin/youtube/skills/youtube-video/SKILL.md` | How agents turn a transcript into notes or slides |
 | `tests/test_transcript.py` | Offline tests: `uv run --no-project --with pytest pytest tests` |
 | `tests/in_image.sh` | Reads real videos inside the LibreChat image: `tests/in_image.sh LINK` |
+
+## Licence
+
+The code is under the [MIT License](LICENSE). The program `plugin/youtube/bin/listen` also contains [TinyASR](https://github.com/dkaraush/tinyasr) (Apache 2.0), the Rust standard library (MIT or Apache 2.0) and musl (MIT). Their licences are in `licenses/`. The speech models are not in this repository. The plugin downloads them from Hugging Face, where they are under Apache 2.0.
+
+This project is not connected to YouTube or LibreChat. It uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) to read captions and download sound. Check that YouTube's terms and the law where you live allow your use.
