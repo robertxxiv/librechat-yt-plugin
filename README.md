@@ -19,6 +19,7 @@ To give another saved agent the tool, open it in the Agent Builder, add the MCP 
 - It reads what is said. It does not see the picture.
 - Some videos have no captions, and then it transcribes the sound. This is automatic and there is no switch. Nothing runs between videos. In two searches for Norwegian business and economics videos on 30 December 2026, 11 of 24 had none. In one Italian and one English search it was 1 of 12 and 0 of 12.
 - Automatic captions mishear names and numbers. The transcribed sound does so more often, mostly with dialects and poor sound. Speech it could not recognize is marked in the text.
+- YouTube refuses some sound downloads at random (6 of 24 links on 30 December 2026). The plugin asks for a new link up to 6 times.
 - LibreChat stops waiting for a tool after 60 seconds. A long video without captions therefore arrives in parts, over several calls. The limit is 4 hours.
 - The first video in a new language group downloads a speech model of 30 to 40 MB into the plugin's data folder.
 - Private, members-only and age-restricted videos do not work.

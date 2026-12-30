@@ -27,6 +27,7 @@ LONGEST_VIDEO = 4 * 3600
 RATE = 16_000
 THREADS = "4"
 REMEMBERED_VIDEOS = 20
+DOWNLOAD_TRIES = 6
 
 LISTEN = Path(__file__).parent.parent / "bin" / "listen"
 MODELS = json.loads(Path(__file__).with_name("models.json").read_text())
@@ -117,17 +118,28 @@ def parse(line: str) -> Line:
 
 
 def download(video: str, folder: str, options: dict) -> Path:
+    """Downloads the sound. YouTube refuses some of the links it hands out, so a refusal gets a new link."""
     audio = {
         "skip_download": False,
         "ignore_no_formats_error": False,
         "format": "ba[abr<=80]/ba/b",
-        "outtmpl": f"{folder}/audio.%(ext)s",
         "noprogress": True,
         "js_runtimes": {"node": {}},
     }
-    with yt_dlp.YoutubeDL(options | audio) as ydl:
-        ydl.extract_info(f"https://www.youtube.com/watch?v={video}")
-    return next(Path(folder).glob("audio.*"))
+    for attempt in range(DOWNLOAD_TRIES):
+        time.sleep(2 * attempt)
+        target = Path(folder, str(attempt))
+        try:
+            with yt_dlp.YoutubeDL(options | audio | {"outtmpl": f"{target}/audio.%(ext)s"}) as ydl:
+                ydl.extract_info(f"https://www.youtube.com/watch?v={video}")
+            return next(target.glob("audio.*"))
+        except yt_dlp.utils.DownloadError as error:
+            if "403" not in str(error):
+                raise
+    raise TranscriptError(
+        "This video has no captions, and YouTube refused to hand over its sound. "
+        "This often passes. Try again in a few minutes."
+    )
 
 
 def transcribe(video: str, options: dict, job: Job) -> None:
