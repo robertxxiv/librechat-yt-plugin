@@ -14,11 +14,11 @@ description: Turn a YouTube video into a summary, key points, notes, a cheat she
 - Use only what the transcript, chapters and description say. Mark anything you add yourself.
 - Keep the numbers, names, steps, prices and dates. Those are the key data.
 - Automatic captions mishear names and numbers. Compare them with the title and description, and mark the ones you cannot confirm.
-- End each main point with a link to its moment, such as `[4:05](https://www.youtube.com/watch?v=VIDEO_ID&t=245)`.
+- End each main point with a link to its moment, such as `[4:05](https://www.youtube.com/watch?v=VIDEO_ID&t=245)`. Always use this long form. A `youtu.be` link with `&t=` is broken.
 - Leave out sponsor messages and requests to subscribe.
 - You read the words only. If the speaker points at something on screen, say that you could not see it.
 - Answer in the user's language, whatever language the video uses.
 
 ## Slides
 
-Build a real .pptx file in the code sandbox, unless the user asks for another format. Write your content into the script, because the sandbox cannot read the transcript or the internet. Use a title slide, one idea per slide with at most five short bullets, and a last slide with the actions to take. Put the video link and timestamp in each slide's notes.
+Build a real .pptx file in the code sandbox, unless the user asks for another format. Write your content into the script, because the sandbox cannot read the transcript or the internet. Use a title slide, one idea per slide with at most five short bullets, and a last slide with the actions to take. Put the long link to its moment in each slide's notes.

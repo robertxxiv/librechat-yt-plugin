@@ -4,8 +4,8 @@
 # ///
 """Starts the plugin the way LibreChat does and reads real videos.
 
-Usage: uv run --script live_check.py PLUGIN_DIR DATA_DIR [VIDEO [LANGUAGE [START]]]...
-Each VIDEO argument is LINK, LINK,LANGUAGE or LINK,LANGUAGE,START.
+Usage: uv run --script live_check.py PLUGIN_DIR DATA_DIR VIDEO...
+VIDEO is LINK, LINK,LANGUAGE or LINK,LANGUAGE,START. Exits with the number of videos that failed.
 """
 
 import asyncio

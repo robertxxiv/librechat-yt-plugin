@@ -96,3 +96,7 @@ def test_captions_drop_layout_events():
         {"tStartMs": 90, "segs": [{"utf8": "\n"}]}, {"tStartMs": 1500, "segs": [{"utf8": "two\nrows"}]},
     ]}
     assert parse_captions(document) == (Line(0.079, "Here's how"), Line(1.5, "two rows"))
+
+
+def test_link_to_a_moment_is_ready_to_copy():
+    assert f"https://www.youtube.com/watch?v={ID}&t=90" in render(make_video([Line(0, "a")]))

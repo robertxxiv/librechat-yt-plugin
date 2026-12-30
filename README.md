@@ -1,0 +1,53 @@
+# YouTube plugin for LibreChat
+
+Give an agent a YouTube link and it can read what the video says. It can then write a summary, key points, a cheat sheet or slides.
+
+The code sandbox has no internet, and web search cannot open a video. This plugin runs in the LibreChat container, which does have internet. It fetches the captions and hands them to the agent as text. It needs no API key.
+
+## Use it
+
+Paste a link into a chat that has the tool and say what you want:
+
+- "Extract the key data from this video and make a cheat sheet: LINK"
+- "Make a PowerPoint for my team from LINK"
+- "Lag et sammendrag på norsk: LINK"
+
+To give another saved agent the tool, open it in the Agent Builder, add the MCP server `youtube`, and save.
+
+## Limits
+
+- It reads captions. It does not see the picture or hear the sound.
+- Some videos have no captions. The agent says so and does not guess. In two searches for Norwegian business and economics videos on 30 December 2026, 11 of 24 had none. In one Italian and one English search it was 1 of 12 and 0 of 12.
+- Automatic captions mishear names and numbers.
+- Private, members-only and age-restricted videos do not work.
+
+## Install
+
+```bash
+python3 install.py path/to/LibreChat           # shows the changes
+python3 install.py path/to/LibreChat --apply   # makes them, with backups
+cd path/to/LibreChat && docker compose up -d --no-deps api
+```
+
+`enable_agents.js` adds the tool to saved agents by name. Its first lines show the command.
+
+## When every video fails
+
+YouTube changed something and yt-dlp needs an update. Run `./update.sh`. It tries the newest version on real videos and restores the old one if they fail. Then run the two commands it prints.
+
+## Remove
+
+1. Delete the `./plugin:/app/plugin:ro` line from `path/to/LibreChat/docker-compose.override.yml`.
+2. Delete the `mcpServers: ['youtube']` lines from `path/to/LibreChat/librechat.yaml`.
+3. Run `cd path/to/LibreChat && docker compose up -d --no-deps api`.
+
+## Files
+
+| Path | What it is |
+|---|---|
+| `plugin/youtube/mcp.json` | Tells LibreChat how to start the tool |
+| `plugin/youtube/server/server.py` | The tool `get_youtube_transcript` |
+| `plugin/youtube/server/transcript.py` | Link checks, caption choice and text layout |
+| `plugin/youtube/skills/youtube-video/SKILL.md` | How agents turn a transcript into notes or slides |
+| `tests/test_transcript.py` | Offline tests: `uv run --no-project --with pytest pytest tests` |
+| `tests/in_image.sh` | Reads real videos inside the LibreChat image: `tests/in_image.sh LINK` |

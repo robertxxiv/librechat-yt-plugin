@@ -120,7 +120,8 @@ def choose_track(info: dict, requested: str | None) -> Track:
     ]
     if not written and not automatic:
         raise TranscriptError(
-            "This video has no captions, so there is no transcript to read. "
+            f"The video '{info.get('title')}' by {info.get('channel')} has no captions, "
+            "so there is no transcript to read. "
             "Tell the user. Do not guess what the video says."
         )
 
@@ -183,7 +184,8 @@ def header(video: Video) -> str:
         f"Channel: {video.channel}",
         f"Published: {video.published}",
         f"Length: {clock(video.duration)}",
-        f"Link: https://www.youtube.com/watch?v={video.id} (add &t=SECONDS to link to a moment)",
+        f"Link: https://www.youtube.com/watch?v={video.id}",
+        f"Link to a moment, here 1:30: https://www.youtube.com/watch?v={video.id}&t=90",
         f"Captions: {video.track.language}, {video.track.kind}",
     ]
     if video.chapters:
