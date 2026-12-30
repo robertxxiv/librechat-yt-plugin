@@ -11,8 +11,8 @@ restore() { cp "$saved/server.py" "$server"; cp "$saved/server.py.lock" "$server
 latest=$(curl -fsS https://pypi.org/pypi/yt-dlp/json | python3 -c 'import json,sys; print(json.load(sys.stdin)["info"]["version"])')
 echo "Trying yt-dlp $latest"
 trap restore EXIT
-sed -i -E "s/yt-dlp==[0-9.]+/yt-dlp==$latest/" "$server"
+sed -i -E "s/yt-dlp\[default\]==[0-9.]+/yt-dlp[default]==$latest/" "$server"
 uv lock --quiet --script "$server"
-tests/in_image.sh jNQXAC9IVRw dQw4w9WgXcQ g-hcXrGMkLo
+tests/in_image.sh jNQXAC9IVRw dQw4w9WgXcQ g-hcXrGMkLo duak9PkQ3oo
 trap - EXIT
 echo "Works. Now run: python3 install.py path/to/LibreChat --apply && docker restart LibreChat"

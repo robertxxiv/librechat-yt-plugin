@@ -11,6 +11,7 @@ VIDEO is LINK, LINK,LANGUAGE or LINK,LANGUAGE,START. Exits with the number of vi
 import asyncio
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -25,7 +26,7 @@ async def main(plugin: str, data: str, *videos: str) -> int:
     parameters = StdioServerParameters(
         command=entry["command"],
         args=[fill(argument) for argument in entry["args"]],
-        env={"PATH": os.environ["PATH"], "HOME": "/", **{k: fill(v) for k, v in entry["env"].items()}},
+        env={"PATH": os.environ["PATH"], "HOME": "/", "PLUGIN_DATA": data, **{k: fill(v) for k, v in entry["env"].items()}},
         cwd=plugin,
     )
     failures = 0
@@ -44,12 +45,22 @@ async def main(plugin: str, data: str, *videos: str) -> int:
             if start:
                 arguments["start_seconds"] = int(start)
             began = time.time()
-            result = await session.call_tool("get_youtube_transcript", arguments)
-            text = result.content[0].text
+            calls, slowest, pages = 0, 0.0, []
+            while True:
+                called = time.time()
+                result = await session.call_tool("get_youtube_transcript", arguments)
+                calls, slowest = calls + 1, max(slowest, time.time() - called)
+                pages.append(result.content[0].text)
+                following = re.search(r"start_seconds=(\d+)", pages[-1])
+                if not following or start:
+                    break
+                arguments["start_seconds"] = int(following[1])
+            text = "\n".join(pages)
             failed = bool(getattr(result, "is_error", getattr(result, "isError", False)))
             failures += failed
             shown = [l for l in text.splitlines() if l.startswith(("Title", "Length", "Captions", "["))][:4]
-            print(f"\n{video} error={failed} chars={len(text)} {time.time() - began:.1f}s")
+            print(f"\n{video} error={failed} chars={len(text)} {time.time() - began:.1f}s "
+                  f"calls={calls} slowest={slowest:.1f}s")
             print("  " + "\n  ".join(shown or [text[:300]]))
             print("  ... " + text[-110:].replace("\n", " "))
 

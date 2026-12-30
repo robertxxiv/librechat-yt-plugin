@@ -1,18 +1,21 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["mcp==2.4.1", "yt-dlp==2026.12.12"]
+# dependencies = ["av==19.1.0", "mcp==2.4.1", "yt-dlp[default]==2026.12.12"]
 # ///
 """MCP server that gives an agent the transcript of a YouTube video."""
 
 import json
 from typing import Annotated
 
+import av
 import yt_dlp
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from speech import hear
 from transcript import (
+    Track,
     TranscriptError,
     Video,
     choose_track,
@@ -49,6 +52,12 @@ YDL_OPTIONS = {
 }
 
 
+HEARD = (
+    "none on YouTube, so this server transcribed the sound. It mishears names and numbers more "
+    "often than captions do, and marks speech it could not recognize"
+)
+
+
 def details(video: str, **options) -> dict:
     with yt_dlp.YoutubeDL(YDL_OPTIONS | options) as ydl:
         return ydl.extract_info(
@@ -63,6 +72,11 @@ def fetch(video: str, language: str | None) -> Video:
         details(video, ignore_no_formats_error=False)
     with yt_dlp.YoutubeDL(YDL_OPTIONS) as ydl:
         track = choose_track(info, language)
+        if not track:
+            job = hear(info, YDL_OPTIONS)
+            complete = job.done  # Read before the lines, which can still grow.
+            spoken = Track(job.language, HEARD, "")
+            return Video.from_info(info, spoken, tuple(job.lines), complete)
         with ydl.urlopen(track.url) as response:
             captions = parse_captions(json.load(response))
     return Video.from_info(info, track, captions)
@@ -96,13 +110,16 @@ def get_youtube_transcript(
 ) -> str:
     """Get the full transcript of a YouTube video with timestamps, plus its title, channel,
     date, chapters and description. Use it to summarize a video, extract key points, answer
-    questions about it, or make notes, a cheat sheet or slides from it."""
+    questions about it, or make notes, a cheat sheet or slides from it. A video without captions
+    is transcribed from its sound, which can take several calls."""
     try:
         return render(fetch(video_id(url), language), start_seconds)
     except TranscriptError as error:
         raise ToolError(str(error)) from error
     except (yt_dlp.utils.YoutubeDLError, yt_dlp.networking.exceptions.RequestError) as error:
         raise ToolError(explain(error)) from error
+    except (OSError, RuntimeError, av.FFmpegError) as error:
+        raise ToolError(f"This video has no captions, and transcribing its sound failed: {error}") from error
 
 
 if __name__ == "__main__":

@@ -42,9 +42,12 @@ class Video:
     chapters: tuple[Line, ...]
     track: Track
     captions: tuple[Line, ...]
+    complete: bool
 
     @classmethod
-    def from_info(cls, info: dict, track: Track, captions: tuple[Line, ...]) -> "Video":
+    def from_info(
+        cls, info: dict, track: Track, captions: tuple[Line, ...], complete: bool = True
+    ) -> "Video":
         date = info.get("upload_date") or ""
         return cls(
             id=info["id"],
@@ -59,6 +62,7 @@ class Video:
             ),
             track=track,
             captions=captions,
+            complete=complete,
         )
 
 
@@ -107,8 +111,10 @@ def tracks(captions: dict | None, kind: str) -> list[Track]:
     ]
 
 
-def choose_track(info: dict, requested: str | None) -> Track:
-    """Prefers captions people wrote, then speech recognition, then YouTube's translation."""
+def choose_track(info: dict, requested: str | None) -> Track | None:
+    """Prefers captions people wrote, then speech recognition, then YouTube's translation.
+
+    Returns None for a video without captions."""
     written = tracks(info.get("subtitles"), "written by the uploader")
     automatic = tracks(info.get("automatic_captions"), "automatic, may mishear names and numbers")
     recognized = [
@@ -122,11 +128,7 @@ def choose_track(info: dict, requested: str | None) -> Track:
         if not track.language.endswith("-orig")
     ]
     if not written and not automatic:
-        raise TranscriptError(
-            f"The video '{info.get('title')}' by {info.get('channel')} has no captions, "
-            "so there is no transcript to read. "
-            "Tell the user. Do not guess what the video says."
-        )
+        return None
 
     wanted = requested or original_language(info)
     if wanted:
@@ -197,12 +199,19 @@ def header(video: Video) -> str:
 
 def render(video: Video, start_seconds: int = 0) -> str:
     remaining = [p for p in paragraphs(video) if int(p.start) >= start_seconds]
+    # While the video is still being transcribed, the last paragraph can still grow.
+    growing = None if video.complete else (remaining.pop() if remaining else Line(start_seconds, ""))
+    if growing and not remaining:
+        return (
+            f"STILL TRANSCRIBING. This video has no captions, so its sound is being turned into text. "
+            f"Call this tool again with start_seconds={start_seconds} to go on. Do not answer yet."
+        )
     if not remaining:
         raise TranscriptError(f"The transcript ends before {clock(start_seconds)}.")
 
     body: list[str] = []
     size = 0
-    following = None
+    following = int(growing.start) if growing else None
     for paragraph in remaining:
         text = f"[{clock(paragraph.start)}] {paragraph.text}"
         if body and size + len(text) > PAGE_CHARS:

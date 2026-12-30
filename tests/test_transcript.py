@@ -70,12 +70,13 @@ def test_missing_language_lists_what_exists():
 
 
 def test_live_chat_is_not_a_transcript():
-    with pytest.raises(TranscriptError, match="no captions"):
-        choose_track({"subtitles": {"live_chat": [{"ext": "json", "url": "x"}]}}, None)
+    assert choose_track({"subtitles": {"live_chat": [{"ext": "json", "url": "x"}]}}, None) is None
 
 
-def make_video(lines, chapters=()):
-    return Video(ID, "T", "C", "2026-12-29", 7200, "About", tuple(chapters), Track("en", "auto", "u"), tuple(lines))
+def make_video(lines, chapters=(), complete=True):
+    return Video(
+        ID, "T", "C", "2026-12-29", 7200, "About", tuple(chapters), Track("en", "auto", "u"), tuple(lines), complete
+    )
 
 
 def test_paragraphs_break_at_chapters():
@@ -94,6 +95,18 @@ def test_reading_every_page_returns_every_line_once():
             break
         start = int(page.split("start_seconds=")[1].split()[0])
     assert seen == [f"line{i}" for i in range(200)]
+
+
+def test_reading_while_transcribing_returns_every_line_once():
+    lines, start, seen = [Line(i * 7.3, f"line{i}") for i in range(200)], 0, []
+    for ready in (0, 1, 3, 60, 60, 150, 200):
+        page = render(make_video(lines[:ready], complete=ready == 200), start)
+        seen += [word for word in page.split() if word.startswith("line")]
+        if ready < 200:
+            assert "End of transcript." not in page
+            start = int(page.split("start_seconds=")[1].split()[0])
+    assert seen == [f"line{i}" for i in range(200)]
+    assert page.endswith("End of transcript.")
 
 
 def test_captions_drop_layout_events():
